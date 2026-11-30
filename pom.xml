@@ -23,10 +23,10 @@
 
         <!-- Security Patches (2026 Standards) -->
         <commons-lang3.version>3.20.0</commons-lang3.version>
-        <guava.version>33.7.1-jre</guava.version>
+        <guava.version>33.7.2-jre</guava.version>
         <spring.version>6.2.18</spring.version>
         <commons-io.version>2.22.0</commons-io.version>
-        <jackson.version>2.22.1</jackson.version>
+        <jackson.version>2.22.3</jackson.version>
         <jackson.annotations.version>2.22</jackson.annotations.version>
         <log4j2.version>2.26.1</log4j2.version>
         <json.version>20231013</json.version>
