@@ -86,6 +86,12 @@ public class GenericMachine extends AContainer implements NotHopperable, RecipeD
         if (flow == ItemTransportFlow.WITHDRAW) {
           return getOutputSlots();
         }
+        // While waiting for the rest of the recipe, do not refill what was already consumed:
+        // its slots must keep room to take it back if loading is aborted.
+        if (item != null && menu instanceof BlockMenu blockMenu
+            && ingredientAlreadyConsumed(blockMenu.getBlock(), item)) {
+          return new int[0];
+        }
 
         return getInsertSlotsForItem(menu, item);
       }
@@ -591,7 +597,10 @@ public class GenericMachine extends AContainer implements NotHopperable, RecipeD
           int stackSize = Math.min(maxStackSize, amount);
           ItemStack returnItem = consumedItem.clone();
           returnItem.setAmount(stackSize);
-          ItemStack sobrante = inv.pushItem(returnItem, getInputSlots());
+          // Refund through the same slots item transport uses. With getInputSlots() the refund
+          // landed in another ingredient's slots (string in the rotten flesh row) and, cycle
+          // after cycle, the machine jammed with no room left for the missing ingredient.
+          ItemStack sobrante = inv.pushItem(returnItem, getInsertSlotsForItem(inv, returnItem));
           if (sobrante != null && sobrante.getType() != Material.AIR && sobrante.getAmount() > 0) {
             aSoltar.add(sobrante);
           }
@@ -608,6 +617,32 @@ public class GenericMachine extends AContainer implements NotHopperable, RecipeD
         }
       });
     }
+  }
+
+  /** True if the recipe being loaded already consumed everything it needs of this item. */
+  private boolean ingredientAlreadyConsumed(Block b, ItemStack item) {
+    MachineRecipe recipe = processing.get(b);
+    Map<ItemStack, Integer> consumed = consumedItemsMap.get(b);
+    if (recipe == null || consumed == null || consumed.isEmpty()) {
+      return false;
+    }
+    try {
+      for (RequiredIngredient ingredient : aggregateIngredients(recipe.getInput())) {
+        if (!SlimefunUtils.isItemSimilar(item, ingredient.item(), false, false)) {
+          continue;
+        }
+        int found = 0;
+        for (Map.Entry<ItemStack, Integer> entry : consumed.entrySet()) {
+          if (SlimefunUtils.isItemSimilar(entry.getKey(), ingredient.item(), false, false)) {
+            found += entry.getValue();
+          }
+        }
+        return found >= ingredient.amount();
+      }
+    } catch (java.util.ConcurrentModificationException ignored) {
+      // The async ticker is writing the map: accept the item, as before this check.
+    }
+    return false;
   }
 
   private void endProcessTicks(Block b, BlockMenu inv, ItemStack[] result) {
